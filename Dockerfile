@@ -31,8 +31,14 @@ ARG STEAM_BRANCH=public
 LABEL dystopia.buildid=$DYS_BUILDID \
       dystopia.branch=$STEAM_BRANCH
 
+# app_info_update avoids "Missing configuration" on fresh -beta installs; retry for steamcmd's flaky first runs
 RUN echo "Installing Dystopia server build ${DYS_BUILDID} (branch ${STEAM_BRANCH})" \
- && /usr/bin/steamcmd +force_install_dir /home/steamsrv/dystopia +login anonymous +app_update 17585 -beta "${STEAM_BRANCH}" validate +quit || true \
+ && for attempt in 1 2 3; do \
+      /usr/bin/steamcmd +force_install_dir /home/steamsrv/dystopia +login anonymous +app_info_update 1 \
+        +app_update 17585 -beta "${STEAM_BRANCH}" validate +quit || true; \
+      test -x /home/steamsrv/dystopia/bin/linux32/srcds && break; \
+      echo "Steam install attempt ${attempt} failed, retrying"; \
+    done \
  && test -d /home/steamsrv/dystopia/dystopia || { echo "ERROR: Steam install failed - /home/steamsrv/dystopia/dystopia not found"; exit 1; } \
  && test -x /home/steamsrv/dystopia/bin/linux32/srcds || { echo "ERROR: bin/linux32/srcds missing after Steam install"; ls -la /home/steamsrv/dystopia /home/steamsrv/dystopia/bin /home/steamsrv/dystopia/bin/linux32; exit 1; }
 
