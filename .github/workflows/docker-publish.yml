@@ -6,6 +6,14 @@ on:
       - main
   workflow_dispatch:
     inputs:
+      steam_branch:
+        description: "Dystopia Steam branch to install"
+        required: true
+        default: public
+        type: choice
+        options:
+          - public
+          - release_candidate
       version:
         description: "Additional version tag for the image (e.g. 1.5.5)"
         required: false
@@ -14,16 +22,19 @@ on:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
+    env:
+      # Pushes to main have no inputs and build the public branch
+      STEAM_BRANCH: ${{ inputs.steam_branch || 'public' }}
 
     steps:
       - name: Look up Dystopia server build on Steam
         id: steam
         run: |
-          buildid="$(curl -fsS https://api.steamcmd.net/v1/info/17585 | jq -r '.data["17585"].depots.branches.public.buildid // empty')" || true
+          buildid="$(curl -fsS https://api.steamcmd.net/v1/info/17585 | jq -r --arg b "$STEAM_BRANCH" '.data["17585"].depots.branches[$b].buildid // empty')" || true
           if [ -z "$buildid" ]; then
-            echo "::warning::Could not look up the Steam buildid, building without a build-* tag"
+            echo "::warning::Could not look up the Steam buildid of branch $STEAM_BRANCH, building without a build-* tag"
           else
-            echo "Steam public buildid: $buildid"
+            echo "Steam $STEAM_BRANCH buildid: $buildid"
           fi
           echo "buildid=$buildid" >> "$GITHUB_OUTPUT"
 
@@ -46,7 +57,9 @@ jobs:
           push: true
           build-args: |
             DYS_BUILDID=${{ steps.steam.outputs.buildid || github.run_id }}
+            STEAM_BRANCH=${{ env.STEAM_BRANCH }}
+          # public -> latest, release_candidate -> release_candidate
           tags: |
-            atomy/dystopia-server:latest
+            atomy/dystopia-server:${{ env.STEAM_BRANCH == 'public' && 'latest' || env.STEAM_BRANCH }}
             ${{ steps.steam.outputs.buildid && format('atomy/dystopia-server:build-{0}', steps.steam.outputs.buildid) || '' }}
             ${{ inputs.version && format('atomy/dystopia-server:{0}', inputs.version) || '' }}

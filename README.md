@@ -14,6 +14,11 @@ The game is baked into the image, so when Dystopia updates on Steam, run the "Bu
 It pushes `latest` plus `build-<steam buildid>`. Then pull it on the host, otherwise clients get "server is running an older version of the game":
 `docker-compose pull && docker-compose up -d`
 
+### Release candidate
+To build the Steam `release_candidate` beta branch instead, pick `release_candidate` as "Dystopia Steam branch" when running the workflow.
+It pushes `release_candidate` plus `build-<steam buildid>` and leaves `latest` alone. Use it with `image: atomy/dystopia-server:release_candidate`.
+Locally: `STEAM_BRANCH=release_candidate IMAGE_TAG=release_candidate scripts/build.sh`
+
 Check which Steam build a running container has:
 `docker inspect --format '{{ index .Config.Labels "dystopia.buildid" }}' <container>`
 
